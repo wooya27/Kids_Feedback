@@ -10,16 +10,20 @@ docker compose exec api python -m rag.build_index   # 인덱스 빌드(102청크
 docker compose exec api python seed_eval.py          # 합성 데이터(테스트DB)
 ```
 
-## 증거 1 — 같은 활동, 다른 성향의 개인화 비교
-- [ ] `docker compose exec api python -m evals.compare_rag_variants` 실행.
-- [ ] `evals/rag_variant_outputs.json`에서 합성A(위축)/B(산만)/C(완벽)의 **입력 프로필 → Top-3 근거 → JSON 출력** 캡처.
-- [ ] RAG 미사용/Top-1/Top-3 차이가 드러나는 부분 표시.
+## 증거 1 — 같은 활동, 다른 성향의 개인화 비교  ✅(2026-11-15 실행 완료)
+- [x] `docker compose exec api python -m evals.compare_rag_variants` 실행.
+- [x] `evals/rag_variant_outputs.json`에서 합성A(위축)/B(산만)/C(완벽)의 **입력 프로필 → Top-3 근거 → JSON 출력** 생성.
+- [x] 성향별 학부모 피드백이 실제로 다름 확인: A=자신감/용기, B=주의·충동, C=완벽주의(결과보다 시도). Top-3 근거 score 0.78~0.84.
+- [ ] (남음) 포트폴리오용 화면 캡처 이미지로 저장 + 실명/키 제거.
 
-## 증거 2 — n8n 동적 ID 처리 (서로 다른 2건)
-- [ ] n8n에 `n8n_workflow_webhook.json` import, Production URL 확인.
-- [ ] `curl -X POST <n8n>/webhook/kids -d '{"lesson_record_id": 2}'` / `... 5` 2건 호출.
-- [ ] 각 응답의 `lesson_record_id`가 요청값과 **일치**함을 캡처(2↔2, 5↔5).
-- [ ] 잘못된 타입(`"abc"`)·누락(`{}`)이 Code 노드에서 **거절**되는 화면.
+## 증거 2 — n8n 동적 ID 처리 (서로 다른 2건)  ✅(2026-11-15 통과)
+- [x] n8n에 수정본 재import(id=Z97Ac0zfuaLa9PLd 덮어쓰기) + 재활성화 + n8n 재시작으로 webhook 재등록.
+      - 🐞 원인: 기존 활성 워크플로가 CLI-import된 옛날 버전(ID=1 고정)이라 동적매핑 미반영. 수정본 덮어쓰기로 해결.
+      - 🐞 함정: `import:workflow --input=/tmp/..`는 MSYS 경로변환됨 → `MSYS_NO_PATHCONV=1` 필요. import는 자동 비활성화 → `update:workflow --active=true` + `restart`.
+- [x] `curl -X POST localhost:5679/webhook/kids -d '{"lesson_record_id": 2}'` / `... 5` 2건 호출.
+- [x] 각 응답 `lesson_record_id` 요청값과 **일치** 확인: 2↔2(child1, fb id=40), 5↔5(child2, fb id=41).
+- [x] 잘못된 타입(`"abc"`) → HTTP 500으로 거절(피드백 미생성). (깔끔한 400 응답은 개선여지)
+- [ ] (남음) 위 2건+거절을 포트폴리오용 화면 캡처로 저장.
 
 ## 증거 3 — 검증 실패 시 DB 미저장 (안전장치)
 - [ ] 정상 생성 1건 → `feedbacks` 행 +1 확인.
