@@ -11,3 +11,14 @@ wheels/
 
 # Secrets (API keys 등) — 절대 깃에 올리지 않음
 .env
+
+# 개인 학습 자료 및 로컬 작업 설정
+/study/
+/.claude/sjy_st.md
+/.claude/skills/daily-plan/
+/.claude/skills/daily-recap/
+/CLAUDE.md
+/claude2.md
+/todayplan.md
+/plan/Kids_Feedback_Update_Checklist_v2.md
+/plan/Kids_Feedback_채용포트폴리오_업데이트_v2.md
