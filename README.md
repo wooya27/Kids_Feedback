@@ -18,7 +18,7 @@
 | 실제 API 생성 평가 | 유효 요청 30/30 성공, 필수 JSON 필드 30/30 유효 | [API 평가](docs/evaluation.md), [원시 지표](metrics.json) |
 | 오류 처리 | 존재하지 않는 ID 5/5 요청에 404 | [API 평가](docs/evaluation.md) |
 | 생성 응답시간 | 평균 14.55초 / p95 18.62초 (유효 요청 30회) | [API 평가](docs/evaluation.md) |
-| 자동 테스트 | 테스트 함수 22개 구성; 11/15 그래프 테스트 6개 통과 기록 | [테스트 코드](tests/), [데모 검증](docs/demo_checklist.md) |
+| 자동 테스트 | 기존 테스트 22개와 시연 데이터 보호 테스트 2개 구성; 11/15 그래프 테스트 6개 통과 기록 | [테스트 코드](tests/), [데모 검증](docs/demo_checklist.md) |
 | n8n 동적 ID | 서로 다른 수업 ID 2건 처리 및 요청·응답 ID 일치 확인 | [데모 증거 2](docs/demo_checklist.md#증거-2--n8n-동적-id-처리-서로-다른-2건-2026-11-15-통과) |
 | 저장·검수 안전장치 | 생성 검증 실패 미저장 테스트, 강사 수정본 조회 및 pending 최종본 409 확인 | [데모 검증](docs/demo_checklist.md) |
 
@@ -169,16 +169,28 @@ docker compose up -d --build
 | PostgreSQL | localhost:5432 |
 | Streamlit (호스트 별도 실행) | http://localhost:8501 |
 
-### 6.2 RAG 인덱스
+### 첫 시연 · 기존 데이터 보존
 
-저장소에 현재 인덱스가 포함되어 있습니다. 지도 문서를 수정했다면 다음 명령으로 인덱스를 재생성하고 API를 재시작합니다(검색 모듈은 import 시 JSON을 읽습니다).
+[상태 확인](http://localhost:8001/health)에서 `ok`를 확인한 뒤 빈 로컬 DB에만 예시 학생 1명과 수업 기록 1건을 추가합니다. 기존 학생·수업·피드백이 있으면 변경 없이 종료합니다.
 
-```text
-docker compose exec api python -m rag.build_index
-docker compose restart api
+```bash
+docker compose exec api python seed_demo.py
 ```
 
-청킹만 점검할 때는 호스트에서 `python -m rag.build_index --report-only`를 사용합니다. 컨테이너에서 재생성한 파일은 호스트 저장소에 자동 동기화되지 않으므로 영구 반영이 필요하면 별도로 복사합니다.
+출력된 `lesson_record_id`를 6.4의 예시 숫자 대신 사용하세요. 기존 DB라면 Swagger에서 학생과 수업 목록을 조회해 실제 ID를 고릅니다. **평가용 초기화는 시연에 필요하지 않습니다.**
+
+### 6.2 RAG 인덱스
+
+저장된 인덱스로 바로 시작할 수 있습니다. 로컬 지도 문서를 바꿨다면 저장소 루트의 Python 3.13 가상환경에서 다음 순서로 실행합니다. 임베딩 생성에는 Gemini 키가 필요합니다.
+
+```bash
+python -m pip install -r requirements.txt
+python -m rag.build_index --report-only
+python -m rag.build_index
+docker compose up -d --build api
+```
+
+빌드가 성공했는지 먼저 확인합니다. API는 시작할 때 인덱스를 읽습니다. 소스 폴더가 연결된 볼륨이 아니므로 호스트의 문서와 새 `rag/vectors.json`을 이미지에 포함하려면 다시 빌드해야 합니다.
 
 ### 6.3 강사용 Streamlit UI
 
@@ -222,7 +234,12 @@ RAG/API 평가에는 실제 Gemini 키가 필요합니다. API 평가 시딩은 
 ```text
 docker compose exec api python -m evals.evaluate_retrieval
 docker compose exec api python -m evals.compare_rag_variants
-docker compose exec api python seed_eval.py
+```
+
+> **데이터 삭제 주의** · 아래 명령은 연결된 DB의 학생·수업·피드백과 연관 데이터를 초기화합니다. 폐기 가능한 전용 평가 DB인지 먼저 확인하세요. 초기화 옵션 없이 실행하면 중단됩니다.
+
+```bash
+docker compose exec api python seed_eval.py --reset-test-db
 docker compose exec api python evaluate.py
 ```
 
@@ -265,9 +282,10 @@ docker compose exec api python evaluate.py
 | `test_feedback_api.py` | 9 | 원본 보존, 수정본 및 최종본 조회, 상태 전이, 학생별 조회 |
 | `test_rag.py` | 5 | 청킹, 고유 ID, Top-3, 다양성, 낮은 관련도 |
 | `test_webhook.py` | 2 | 동적 ID 표현식과 검증 노드 연결 |
-| 합계 | 22 | 저장·검수·검색·자동화 로직 |
+| `test_seed_demo.py` | 2 | 재실행 시 중복 방지·기존 학생 보존 |
+| 합계 | 24 | 저장·검수·검색·자동화·시연 데이터 보호 |
 
-11/15 그래프 테스트 6개 통과 기록이 있습니다. 이 문서 수정 시 전체 테스트를 새로 실행하지 않았습니다.
+11/15 그래프 테스트 6개 통과 기록이 있습니다. 2026-12-22 Python 3.12에서 SQLite와 모의 호출을 사용해 24개 테스트가 통과했습니다. 외부 API 및 PostgreSQL 연동 검증은 별도입니다.
 
 ### 8.2 RAG 검색 평가 (2026-11-12)
 
@@ -364,6 +382,7 @@ Kids_Feedback/
 ├── n8n_workflow_webhook.json     # 동적 ID 자동화
 ├── tests/                       # 자동 테스트
 ├── evals/                       # 검색 및 개인화 평가
+├── seed_demo.py                 # 빈 DB 전용 합성 예시 생성
 ├── evaluate.py                  # API 평가
 ├── metrics.json                 # 평가 결과
 ├── docs/                        # 실행 증거 및 평가 문서

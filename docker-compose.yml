@@ -15,6 +15,12 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data    # 데이터가 컨테이너 꺼져도 안 날아가게 보관
 
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d kids_feedback_db"]
+      interval: 3s
+      timeout: 5s
+      retries: 15
+
   # ── ② API 컨테이너 (우리 FastAPI) ───────────────────────
   api:
     build: .                               # 현재 폴더의 Dockerfile로 빌드
@@ -25,7 +31,8 @@ services:
     ports:
       - "8001:8000"                        # 호스트 8001 → 컨테이너 8000 (8000은 이 PC의 다른 앱이 점유 중)
     depends_on:
-      - db                                 # db 먼저 뜨고 나서 api
+      db:
+        condition: service_healthy
 
   # ── ③ n8n 컨테이너 (자동화) ─────────────────────────────
   n8n:

@@ -7,7 +7,7 @@
 ```bash
 docker compose up -d --build
 docker compose exec api python -m rag.build_index   # 인덱스 빌드(102청크)
-docker compose exec api python seed_eval.py          # 합성 데이터(테스트DB)
+docker compose exec api python seed_eval.py --reset-test-db  # 기존 데이터 삭제! 전용 평가 DB에서만 실행
 ```
 
 ## 증거 1 — 같은 활동, 다른 성향의 개인화 비교  ✅(2026-11-15 실행 완료)

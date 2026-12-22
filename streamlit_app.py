@@ -67,7 +67,7 @@ with st.sidebar:
         st.stop()
 
     if not children:
-        st.warning("등록된 아이가 없습니다. seed_eval.py 로 합성 데이터를 넣으세요.")
+        st.warning("등록된 학생이 없습니다. 빈 로컬 DB에서 docker compose exec api python seed_demo.py 로 예시를 추가하세요. 평가용 초기화는 기존 데이터를 삭제합니다.")
         st.stop()
 
     options = {f"{c['name']} ({c.get('age','?')}세)": c for c in children}

@@ -8,7 +8,7 @@
 # 재현성을 위해 기존 feedbacks/lesson_records/children을 싹 비우고(TRUNCATE) 다시 심는다.
 # ⚠️ 컨테이너 안에서 실행해야 Docker db를 가리킨다:
 #     docker compose cp seed_eval.py api:/app/seed_eval.py
-#     docker compose exec api python seed_eval.py
+#     docker compose exec api python seed_eval.py --reset-test-db
 
 from datetime import date
 
@@ -16,7 +16,7 @@ from sqlalchemy import text
 from database import SessionLocal, engine, Base
 from models import Child, LessonRecord, Feedback  # noqa: F401 (테이블 등록용)
 
-Base.metadata.create_all(bind=engine)
+
 
 # (성향, 활동, 기대 RAG 적합도)  — 활동 텍스트가 위축형 지도기준과 얼마나 겹치냐로 설계
 CHILDREN = [
@@ -62,11 +62,17 @@ CHILDREN = [
 
 
 def main():
+    import argparse
+    parser = argparse.ArgumentParser(description="전용 평가 DB 초기화 및 합성 데이터 생성")
+    parser.add_argument("--reset-test-db", action="store_true",
+                        help="기존 학생·수업·피드백을 모두 삭제하고 평가 데이터로 교체")
+    if not parser.parse_args().reset_test_db:
+        parser.error("초기화를 중단했습니다. 시연에는 seed_demo.py를 사용하세요.")
+    Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
         # 재현성: 기존 데이터 싹 비우고 ID도 1부터 다시
         db.execute(text("TRUNCATE feedbacks, lesson_records, children RESTART IDENTITY CASCADE"))
-        db.commit()
 
         n_child = 0
         n_rec = 0
